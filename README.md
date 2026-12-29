@@ -58,21 +58,30 @@ Both directions between **Convex** and **n8n** are signed with **HMAC-SHA256** a
 
 ---
 
-## Git Branch History
+## How This Meets the Evaluation Criteria
 
-This repo was built incrementally across focused branches:
+| Evaluation area | What is implemented | Where to review |
+|---|---|---|
+| **Code structure and clarity** | The App Router UI is separated from Convex schema, queries, mutations, authorization helpers, and webhook handlers. Focused tests cover security primitives and workflow-export safeguards. | `src/app/`, `src/components/`, `convex/`, `tests/` |
+| **Security-minded thinking** | Convex enforces authorization on backend operations; public tool data omits owner details. Webhooks use timestamped HMAC signatures, replay-window checks, minimized payloads, and idempotent reminder writes. Secrets are configured outside source and workflow exports. | [Features & Role-Based Access Control](#features--role-based-access-control), [Webhook Security & Reliability](#webhook-security--reliability), `convex/lib/auth.ts`, `convex/lib/crypto.ts`, `convex/http.ts` |
+| **UX and practicality** | The public page provides a read-only tool preview. Signed-in users get category filtering, listing/request views, date-range requests, owner approve/decline actions, return actions, and loan activity timelines. | `src/app/page.tsx`, `src/app/dashboard/page.tsx`, `src/components/AutomationTimeline.tsx` |
+| **n8n integration, reliability, and error handling** | The request workflow handles signed Convex events; the daily workflow fetches overdue loans and writes back idempotently; HTTP retries and a separate error workflow make failures visible. Both workflows were smoke-tested against the configured development services. Notifications are logged mock messages, not real email or chat delivery. | `n8n/request-notification.json`, `n8n/overdue-reminders.json`, `n8n/error-handler.json`, `convex/webhooks.ts`, `convex/http.ts` |
+| **Documentation and reasoning** | Setup steps, required environment variables, architecture, data-minimization/security choices, test scope, trade-offs, and production next steps are documented below. | [Architecture](#architecture), [Local Setup](#local-setup), [Tests](#tests), [Trade-offs & Production Next Steps](#trade-offs--production-next-steps) |
 
-1. `master` — Next.js + TypeScript + Tailwind scaffold, dependencies, `.env.example`, shared constants.
-2. `feat/auth-and-convex-schema` — Clerk proxy, Convex schema, RBAC helpers, HMAC crypto utils, users/tools/loans API, webhook dispatcher.
-3. `feat/public-and-core-ui` — Public landing page (name & category only), Clerk auth routes, tabbed dashboard (Browse, My listings, My requests, Incoming, Admin), modals, automation timeline.
-4. `feat/n8n-webhooks-and-security` — Signed Convex HTTP endpoints, Docker Compose for n8n, sanitized workflow JSON exports.
-5. `docs/production-readme` — Architecture, security model, and local setup guide.
+---
+
+## Deliverables
+
+- **Application source:** this repository; the default branch is `main`.
+- **n8n workflow exports:** `n8n/request-notification.json`, `n8n/overdue-reminders.json`, and `n8n/error-handler.json`.
+- **Local setup, environment variables, architecture, and security/data-minimization decisions:** the sections above.
+- **Production changes:** see [Trade-offs & Production Next Steps](#trade-offs--production-next-steps).
 
 ---
 
 ## Local Setup
 
-> **Note for reviewers:** This project is designed to run **fully self-contained locally** (Next.js + free Clerk/Convex tiers + self-hosted Docker n8n). It does **not** depend on an expiring n8n Cloud trial — the sanitized workflow exports in `n8n/` work identically on both local Docker n8n and n8n Cloud.
+> **Note for reviewers:** The app can use the free Clerk and Convex tiers. The exported n8n workflows read secrets through n8n custom variables (`$vars`), which are available on n8n Cloud Pro/Enterprise and self-hosted Business/Enterprise plans. The included Docker Compose file starts self-hosted n8n; the custom-variable feature is still subject to the n8n plan.
 
 ### 1. Install dependencies & configure Next.js env
 
@@ -101,18 +110,32 @@ N8N_WRITEBACK_SECRET=<separate-32-byte-hex-secret>
 ADMIN_BOOTSTRAP_EMAILS=you@example.com
 ```
 
-### 3. Start local n8n (Docker)
+`N8N_WEBHOOK_URL` must be the active request workflow's public webhook URL. Keep both HMAC secrets private and use separate values for request verification and write-back verification.
+
+### 3. Start n8n and configure its variables
+
+For self-hosted n8n:
 
 ```bash
 docker compose up -d
 ```
 
-Open [http://localhost:5678](http://localhost:5678) and import the three sanitized workflows from `n8n/`:
+If Convex Cloud needs to call your local n8n instance, expose port `5678` through a public HTTPS tunnel and set `N8N_PUBLIC_WEBHOOK_URL` to that tunnel's base URL in the root `.env` file before starting Docker Compose. Do not use `localhost` as the Convex webhook URL; Convex Cloud cannot reach your machine's loopback address.
+
+Open [http://localhost:5678](http://localhost:5678) (or your n8n Cloud workspace) and add these custom variables in **Settings → Variables** using **Add/New variable**:
+
+| Variable | Value |
+|---|---|
+| `N8N_WEBHOOK_SECRET` | The same private value configured as `N8N_WEBHOOK_SECRET` in Convex. |
+| `N8N_WRITEBACK_SECRET` | The same private value configured as `N8N_WRITEBACK_SECRET` in Convex; keep it distinct from the webhook secret. |
+| `CONVEX_SITE_URL` | Your Convex deployment's site URL, such as `https://<deployment-name>.convex.site` (not the `.convex.cloud` client URL). |
+
+Import the three sanitized workflows from `n8n/`:
 1. `n8n/error-handler.json` (activate first and assign it as the Error Workflow in the other two)
 2. `n8n/request-notification.json`
 3. `n8n/overdue-reminders.json`
 
-*(To let Convex Cloud reach local n8n during development, expose port `5678` with a free tunnel such as `cloudflared tunnel --url http://localhost:5678` and set that HTTPS URL as `N8N_WEBHOOK_URL`.)*
+After setting the variables, configure the request workflow's production webhook URL in Convex as `N8N_WEBHOOK_URL`, then activate the request and overdue workflows.
 
 ### 4. Run the web app
 
@@ -133,6 +156,8 @@ pnpm test
 ```
 
 Covers HMAC-SHA256 signing & constant-time verification (valid signature, tampered body, wrong secret, replay window, missing/malformed headers), sanitized n8n workflow export checks (no leaked keys, retries enabled on HTTP nodes), and `.env.example` placeholder hygiene.
+
+These automated checks do not replace full Convex integration tests; RBAC rejection paths and date-conflict transactions are listed as future test work below. The live smoke tests confirmed request notification execution and overdue reminder write-back in the development setup. The workflows log mock notifications and do not send external messages.
 
 ---
 
