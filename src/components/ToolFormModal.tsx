@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import {
   TOOL_CATEGORIES,
@@ -38,20 +38,32 @@ export function ToolFormModal({
   onClose,
   onSubmit,
 }: ToolFormModalProps) {
+  if (!open) return null;
+
+  const formKey = `${mode}:${initialValues?.name ?? ""}:${initialValues?.category ?? ""}:${initialValues?.condition ?? ""}`;
+
+  return (
+    <ToolFormModalContent
+      key={formKey}
+      mode={mode}
+      initialValues={initialValues}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+function ToolFormModalContent({
+  mode,
+  initialValues,
+  onClose,
+  onSubmit,
+}: Omit<ToolFormModalProps, "open">) {
   const [values, setValues] = useState<ToolFormValues>(
     initialValues ?? DEFAULT_VALUES
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setValues(initialValues ?? DEFAULT_VALUES);
-      setError(null);
-    }
-  }, [open, initialValues]);
-
-  if (!open) return null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

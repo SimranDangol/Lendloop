@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 
 interface BorrowRequestModalProps {
@@ -26,22 +26,28 @@ export function BorrowRequestModal({
   onClose,
   onSubmit,
 }: BorrowRequestModalProps) {
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  if (!open) return null;
+
+  return (
+    <BorrowRequestModalContent
+      key={toolName}
+      toolName={toolName}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+function BorrowRequestModalContent({
+  toolName,
+  onClose,
+  onSubmit,
+}: Omit<BorrowRequestModalProps, "open">) {
+  const [startDate, setStartDate] = useState(() => getIsoOffset(0));
+  const [endDate, setEndDate] = useState(() => getIsoOffset(2));
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setStartDate(getIsoOffset(0));
-      setEndDate(getIsoOffset(2));
-      setNote("");
-      setError(null);
-    }
-  }, [open]);
-
-  if (!open) return null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

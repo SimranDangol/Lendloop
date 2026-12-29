@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { UserButton } from "@clerk/nextjs";
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
+
+const emptySubscribe = () => () => {};
 
 interface NavbarProps {
   role?: "user" | "admin";
@@ -11,11 +13,11 @@ interface NavbarProps {
 }
 
 export function Navbar({ role, trustedLender }: NavbarProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E7E5E0] bg-[#F7F5F0]/90 backdrop-blur-md">
