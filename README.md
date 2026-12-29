@@ -50,10 +50,10 @@ Both directions between **Convex** and **n8n** are signed with **HMAC-SHA256** a
   - Sends minimal required fields (data minimization).
   - Signs `${timestamp}.${rawBody}` using `N8N_WEBHOOK_SECRET`.
   - Attaches `X-LendLoop-Idempotency-Key`.
-  - Retries up to 3 times with backoff and records every attempt in `webhookDeliveries` and `automationLogs`.
+  - Retries up to 3 times with backoff, applies a 10s request timeout (`AbortSignal.timeout`), and records every attempt in `webhookDeliveries` and `automationLogs`.
 - **n8n → Convex (`convex/http.ts`):**
   - `GET /api/overdue-loans` verifies `${timestamp}.GET:/api/overdue-loans` using `N8N_WRITEBACK_SECRET`.
-  - `POST /api/reminders/record` verifies `${timestamp}.${rawBody}` using `N8N_WRITEBACK_SECRET`.
+  - `POST /api/reminders/record` verifies `${timestamp}.${rawBody}` using `N8N_WRITEBACK_SECRET` and validates payloads with `zod` before persisting (returning clean `400`/`404` responses on invalid requests).
   - Write-backs are **idempotent** by `idempotencyKey` (`reminder:${loanId}:${YYYY-MM-DD}`), so retries never create duplicate logs or reminders.
 - **No leaked secrets:** Real keys live strictly in `.env.local`, Convex Dashboard env vars, and Docker/n8n env vars — never in code or exported JSONs (`n8n/*.json`).
 - **Visible failure handling:** HTTP nodes retry on failure, and `n8n/error-handler.json` catches execution errors so failed runs never fail silently.
@@ -64,7 +64,7 @@ Both directions between **Convex** and **n8n** are signed with **HMAC-SHA256** a
 
 | Evaluation area | What is implemented | Where to review |
 |---|---|---|
-| **Code structure and clarity** | The App Router UI is separated from Convex schema, queries, mutations, authorization helpers, and webhook handlers. Focused tests cover security primitives and workflow-export safeguards. | `src/app/`, `src/components/`, `convex/`, `tests/` |
+| **Code structure and clarity** | The App Router UI (including route-level `error.tsx`/`not-found.tsx` and modular `src/components/dashboard/` tab components) is separated from Convex schema, queries, mutations, authorization helpers, and webhook handlers. Focused tests cover security primitives and workflow-export safeguards. | `src/app/`, `src/components/dashboard/`, `convex/`, `tests/` |
 | **Security-minded thinking** | Convex enforces authorization on backend operations; public tool data omits owner details. Webhooks use timestamped HMAC signatures, replay-window checks, minimized payloads, and idempotent reminder writes. Secrets are configured outside source and workflow exports. | [Features & Role-Based Access Control](#features--role-based-access-control), [Webhook Security & Reliability](#webhook-security--reliability), `convex/lib/auth.ts`, `convex/lib/crypto.ts`, `convex/http.ts` |
 | **UX and practicality** | The public page provides a read-only tool preview. Signed-in users get category filtering, listing/request views, date-range requests, owner approve/decline actions, return actions, and loan activity timelines. | `src/app/page.tsx`, `src/app/dashboard/page.tsx`, `src/components/AutomationTimeline.tsx` |
 | **n8n integration, reliability, and error handling** | The request workflow handles signed Convex events; the daily workflow fetches overdue loans and writes back idempotently; HTTP retries and a separate error workflow make failures visible. Both workflows were smoke-tested against the configured development services. Notifications are logged mock messages, not real email or chat delivery. | `n8n/request-notification.json`, `n8n/overdue-reminders.json`, `n8n/error-handler.json`, `convex/webhooks.ts`, `convex/http.ts` |
