@@ -35,7 +35,7 @@ export function Navbar({ role, trustedLender }: NavbarProps) {
               Admin
             </span>
           )}
-          <UserButton afterSignOutUrl="/" />
+          <UserButton />
         </div>
       </div>
     </header>
