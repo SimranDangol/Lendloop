@@ -1,10 +1,23 @@
 import { httpRouter } from "convex/server";
+import { ConvexError } from "convex/values";
+import { z } from "zod";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { verifyHmacSha256 } from "./lib/crypto";
 
 const http = httpRouter();
+
+const reminderPayloadSchema = z.object({
+  loanId: z.string().min(1),
+  idempotencyKey: z.string().min(1).max(200),
+  channel: z.string().min(1).max(64),
+  summary: z.string().min(1).max(300),
+  status: z.enum(["sent", "failed", "skipped"]),
+  errorMessage: z.string().max(500).optional(),
+});
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -47,7 +60,7 @@ http.route({
     const asOfDate =
       url.searchParams.get("asOfDate") ?? new Date().toISOString().slice(0, 10);
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDate)) {
+    if (!ISO_DATE_RE.test(asOfDate)) {
       return jsonResponse({ error: "Invalid asOfDate format (YYYY-MM-DD)." }, 400);
     }
 
@@ -94,54 +107,53 @@ http.route({
       return jsonResponse({ error: verification.reason ?? "Unauthorized" }, 401);
     }
 
-    let payload: {
-      loanId?: string;
-      idempotencyKey?: string;
-      channel?: string;
-      summary?: string;
-      status?: string;
-      errorMessage?: string;
-    };
-
+    let rawJson: unknown;
     try {
-      payload = JSON.parse(rawBody);
+      rawJson = JSON.parse(rawBody);
     } catch {
       return jsonResponse({ error: "Invalid JSON body." }, 400);
     }
 
-    if (
-      !payload.loanId ||
-      !payload.idempotencyKey ||
-      !payload.channel ||
-      !payload.summary ||
-      !payload.status
-    ) {
+    const parsed = reminderPayloadSchema.safeParse(rawJson);
+    if (!parsed.success) {
       return jsonResponse(
         {
-          error:
-            "Missing required fields: loanId, idempotencyKey, channel, summary, status.",
+          error: "Invalid request payload.",
+          details: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            message: i.message,
+          })),
         },
         400
       );
     }
 
-    if (!["sent", "failed", "skipped"].includes(payload.status)) {
-      return jsonResponse(
-        { error: "status must be one of: sent, failed, skipped." },
-        400
+    try {
+      const result = await ctx.runMutation(
+        internal.loans.recordReminderInternal,
+        {
+          loanId: parsed.data.loanId as Id<"loans">,
+          idempotencyKey: parsed.data.idempotencyKey,
+          channel: parsed.data.channel,
+          summary: parsed.data.summary,
+          status: parsed.data.status,
+          errorMessage: parsed.data.errorMessage,
+        }
       );
+
+      return jsonResponse(result, result.deduplicated ? 200 : 201);
+    } catch (err) {
+      if (err instanceof ConvexError) {
+        const data = err.data as { code?: string; message?: string } | string;
+        const code = typeof data === "object" ? data?.code : undefined;
+        const message =
+          typeof data === "object"
+            ? data?.message ?? "Request failed."
+            : String(data);
+        return jsonResponse({ error: message }, code === "NOT_FOUND" ? 404 : 400);
+      }
+      return jsonResponse({ error: "Failed to record reminder." }, 400);
     }
-
-    const result = await ctx.runMutation(internal.loans.recordReminderInternal, {
-      loanId: payload.loanId as Id<"loans">,
-      idempotencyKey: payload.idempotencyKey,
-      channel: payload.channel,
-      summary: payload.summary,
-      status: payload.status as "sent" | "failed" | "skipped",
-      errorMessage: payload.errorMessage,
-    });
-
-    return jsonResponse(result, result.deduplicated ? 200 : 201);
   }),
 });
 

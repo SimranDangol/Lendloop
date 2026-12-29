@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { SignInButton, useAuth } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
 import { ArrowRight, ArrowUpRight, Wrench } from "lucide-react";
@@ -91,11 +91,14 @@ const STEPS = [
   },
 ];
 
+const emptySubscribe = () => () => {};
+
 function CurrentYear() {
-  const [year, setYear] = useState<number | null>(null);
-  useEffect(() => {
-    setYear(new Date().getFullYear());
-  }, []);
+  const year = useSyncExternalStore(
+    emptySubscribe,
+    () => new Date().getFullYear(),
+    () => null
+  );
   return <span suppressHydrationWarning>{year ?? ""}</span>;
 }
 

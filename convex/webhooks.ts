@@ -5,6 +5,7 @@ import { signHmacSha256 } from "./lib/crypto";
 
 const MAX_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 10_000;
+const WEBHOOK_TIMEOUT_MS = 10_000;
 
 /**
  * Fetches the minimal fields required for an n8n notification webhook.
@@ -189,6 +190,7 @@ export const dispatchLoanEvent = internalAction({
           "X-LendLoop-Idempotency-Key": args.idempotencyKey,
         },
         body,
+        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       });
 
       if (response.ok) {
