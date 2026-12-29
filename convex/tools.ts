@@ -124,7 +124,12 @@ export const update = mutation({
       });
     }
 
-    assertOwnerOrAdmin(user, tool.ownerId, "edit this tool listing");
+    if (tool.ownerId !== user._id) {
+      throw new ConvexError({
+        code: "FORBIDDEN",
+        message: "Only the tool owner can edit this tool listing.",
+      });
+    }
 
     await ctx.db.patch(args.toolId, {
       name: sanitizeText(args.name, 80),
@@ -160,14 +165,25 @@ export const remove = mutation({
       .collect();
 
     const hasActiveLoan = relatedLoans.some((l) => l.status === "approved");
-    if (hasActiveLoan && user.role !== "admin") {
+    if (hasActiveLoan) {
       throw new ConvexError({
         code: "INVALID_OPERATION",
         message: "Cannot delete a tool while it is actively loaned out.",
       });
     }
 
+    const now = Date.now();
+    const pendingLoans = relatedLoans.filter((l) => l.status === "pending");
+    await Promise.all(
+      pendingLoans.map((loan) =>
+        ctx.db.patch(loan._id, {
+          status: "declined",
+          updatedAt: now,
+        })
+      )
+    );
+
     await ctx.db.delete(args.toolId);
-    return { ok: true };
+    return { ok: true, declinedPendingCount: pendingLoans.length };
   },
 });

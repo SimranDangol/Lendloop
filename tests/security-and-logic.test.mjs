@@ -80,8 +80,25 @@ describe("Sanitized n8n workflow exports", () => {
       assert.doesNotMatch(raw, /pk_test_[A-Za-z0-9]+/);
       assert.doesNotMatch(raw, /sk_live_[A-Za-z0-9]+/);
       assert.doesNotMatch(raw, /[0-9a-f]{64}/i, "No 64-char hex secrets should be hardcoded");
+      assert.doesNotMatch(raw, /\$vars\./, "Workflows should use $env instead of paid-tier $vars");
     });
   }
+
+  it("request-notification uses n8n IF v2 condition format", () => {
+    const raw = fs.readFileSync(
+      path.join(rootDir, "n8n/request-notification.json"),
+      "utf8"
+    );
+    const json = JSON.parse(raw);
+    const ifNode = json.nodes.find((n) => n.name === "Signature Valid?");
+    assert.ok(ifNode, "Signature Valid? IF node should exist");
+    assert.equal(ifNode.typeVersion, 2);
+    assert.ok(
+      Array.isArray(ifNode.parameters?.conditions?.conditions),
+      "IF v2 node must use parameters.conditions.conditions array"
+    );
+    assert.equal(ifNode.parameters.conditions.combinator, "and");
+  });
 
   it("overdue-reminders workflow enables retries on HTTP nodes", () => {
     const raw = fs.readFileSync(

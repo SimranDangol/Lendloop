@@ -227,9 +227,13 @@ export const decideRequest = mutation({
       }
 
       const tool = await ctx.db.get(loan.toolId);
-      if (tool) {
-        await ctx.db.patch(tool._id, { isAvailable: false, updatedAt: now });
+      if (!tool) {
+        throw new ConvexError({
+          code: "NOT_FOUND",
+          message: "Tool listing no longer exists.",
+        });
       }
+      await ctx.db.patch(tool._id, { isAvailable: false, updatedAt: now });
     }
 
     await ctx.db.patch(loan._id, {
@@ -444,7 +448,7 @@ export const recordReminderInternal = internalMutation({
       )
       .first();
 
-    if (existingLog) {
+    if (existingLog && existingLog.status === "sent") {
       return { ok: true, deduplicated: true, logId: existingLog._id };
     }
 
@@ -457,16 +461,27 @@ export const recordReminderInternal = internalMutation({
     }
 
     const now = Date.now();
-    const logId = await ctx.db.insert("automationLogs", {
-      loanId: args.loanId,
-      eventType: "overdue_reminder",
-      channel: args.channel,
-      summary: args.summary,
-      idempotencyKey: args.idempotencyKey,
-      status: args.status,
-      errorMessage: args.errorMessage,
-      createdAt: now,
-    });
+    let logId = existingLog?._id;
+    if (existingLog) {
+      await ctx.db.patch(existingLog._id, {
+        channel: args.channel,
+        summary: args.summary,
+        status: args.status,
+        errorMessage: args.errorMessage,
+        createdAt: now,
+      });
+    } else {
+      logId = await ctx.db.insert("automationLogs", {
+        loanId: args.loanId,
+        eventType: "overdue_reminder",
+        channel: args.channel,
+        summary: args.summary,
+        idempotencyKey: args.idempotencyKey,
+        status: args.status,
+        errorMessage: args.errorMessage,
+        createdAt: now,
+      });
+    }
 
     if (args.status === "sent") {
       await ctx.db.patch(args.loanId, {

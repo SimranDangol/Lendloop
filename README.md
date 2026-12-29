@@ -32,12 +32,12 @@ All RBAC checks are enforced **inside Convex backend functions** (`convex/lib/au
 | Role | Capabilities |
 |---|---|
 | **Public (signed out)** | Read-only preview of available tools (`name` and `category` only — no owner PII). |
-| **`user`** | Create, edit, and delete **only their own** listings; request to borrow others' tools; approve/decline requests **only on their own** tools; mark loans returned where they are owner or borrower. |
-| **`admin`** | All `user` capabilities plus: remove any listing, view all loans & automation history, and toggle the **Trusted Lender** badge on any user. |
+| **`user`** | Create, edit (**owner only**), and delete **only their own** listings; request to borrow others' tools; approve/decline requests **only on their own** tools; mark loans returned where they are owner or borrower. |
+| **`admin`** | All `user` capabilities plus: remove any listing (unless actively loaned out), view all loans & automation history, and toggle the **Trusted Lender** badge on any user. |
 
 Additional safeguards:
-- Client-supplied roles are never trusted; new accounts default to `user` unless their verified email is in `ADMIN_BOOTSTRAP_EMAILS` (Convex env var).
-- Date-overlap validation prevents double-booking approved loans.
+- Client-supplied roles are never trusted; new accounts default to `user` unless their **verified** email (`identity.emailVerified === true`) is in `ADMIN_BOOTSTRAP_EMAILS` (Convex env var).
+- Date-overlap validation prevents double-booking approved loans; deleting a tool automatically declines its pending requests and is blocked while any approved loan is active (even for admins).
 - Every loan displays its **recent automation activity** (bonus feature), e.g., queued/sent/failed notifications and overdue reminders.
 
 ---
@@ -54,7 +54,7 @@ Both directions between **Convex** and **n8n** are signed with **HMAC-SHA256** a
 - **n8n → Convex (`convex/http.ts`):**
   - `GET /api/overdue-loans` verifies `${timestamp}.GET:/api/overdue-loans` using `N8N_WRITEBACK_SECRET`.
   - `POST /api/reminders/record` verifies `${timestamp}.${rawBody}` using `N8N_WRITEBACK_SECRET` and validates payloads with `zod` before persisting (returning clean `400`/`404` responses on invalid requests).
-  - Write-backs are **idempotent** by `idempotencyKey` (`reminder:${loanId}:${YYYY-MM-DD}`), so retries never create duplicate logs or reminders.
+  - Write-backs are **idempotent** by `idempotencyKey` (`reminder:${loanId}:${YYYY-MM-DD}`): once a reminder is recorded as `sent`, retries return `deduplicated: true`; a prior `failed` or `skipped` record can be safely retried and updated to `sent`.
 - **No leaked secrets:** Real keys live strictly in `.env.local`, Convex Dashboard env vars, and Docker/n8n env vars — never in code or exported JSONs (`n8n/*.json`).
 - **Visible failure handling:** HTTP nodes retry on failure, and `n8n/error-handler.json` catches execution errors so failed runs never fail silently.
 
@@ -83,7 +83,7 @@ Both directions between **Convex** and **n8n** are signed with **HMAC-SHA256** a
 
 ## Local Setup
 
-> **Note for reviewers:** The app can use the free Clerk and Convex tiers. The exported n8n workflows read secrets through n8n custom variables (`$vars`), which are available on n8n Cloud Pro/Enterprise and self-hosted Business/Enterprise plans. The included Docker Compose file starts self-hosted n8n; the custom-variable feature is still subject to the n8n plan.
+> **Note for reviewers:** The app uses the free Clerk and Convex tiers, and the exported n8n workflows read secrets via `$env` (free on self-hosted n8n) instead of paid-tier `$vars`. The included `docker-compose.yml` passes those env vars through and enables `NODE_FUNCTION_ALLOW_BUILTIN=crypto` and `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
 
 ### 1. Install dependencies & configure Next.js env
 
@@ -114,30 +114,34 @@ ADMIN_BOOTSTRAP_EMAILS=you@example.com
 
 `N8N_WEBHOOK_URL` must be the active request workflow's public webhook URL. Keep both HMAC secrets private and use separate values for request verification and write-back verification.
 
-### 3. Start n8n and configure its variables
+### 3. Start n8n and configure its environment variables
 
-For self-hosted n8n:
+Create a root `.env` file (or export these variables in your shell) before starting self-hosted n8n:
+
+```env
+N8N_WEBHOOK_SECRET=<same-32-byte-hex-secret-as-convex>
+N8N_WRITEBACK_SECRET=<same-separate-32-byte-hex-secret-as-convex>
+CONVEX_SITE_URL=https://<deployment-name>.convex.site
+# Optional if exposing local n8n via a public HTTPS tunnel:
+N8N_PUBLIC_WEBHOOK_URL=https://your-tunnel-url/
+```
+
+`CONVEX_SITE_URL` must be your Convex deployment's `.convex.site` URL (not the `.convex.cloud` client URL). Keep both HMAC secrets private and distinct.
+
+Start self-hosted n8n:
 
 ```bash
 docker compose up -d
 ```
 
-If Convex Cloud needs to call your local n8n instance, expose port `5678` through a public HTTPS tunnel and set `N8N_PUBLIC_WEBHOOK_URL` to that tunnel's base URL in the root `.env` file before starting Docker Compose. Do not use `localhost` as the Convex webhook URL; Convex Cloud cannot reach your machine's loopback address.
+If Convex Cloud needs to call your local n8n instance, expose port `5678` through a public HTTPS tunnel and set `N8N_PUBLIC_WEBHOOK_URL` to that tunnel's base URL. Do not use `localhost` as the Convex webhook URL; Convex Cloud cannot reach your machine's loopback address.
 
-Open [http://localhost:5678](http://localhost:5678) (or your n8n Cloud workspace) and add these custom variables in **Settings → Variables** using **Add/New variable**:
-
-| Variable | Value |
-|---|---|
-| `N8N_WEBHOOK_SECRET` | The same private value configured as `N8N_WEBHOOK_SECRET` in Convex. |
-| `N8N_WRITEBACK_SECRET` | The same private value configured as `N8N_WRITEBACK_SECRET` in Convex; keep it distinct from the webhook secret. |
-| `CONVEX_SITE_URL` | Your Convex deployment's site URL, such as `https://<deployment-name>.convex.site` (not the `.convex.cloud` client URL). |
-
-Import the three sanitized workflows from `n8n/`:
+Open [http://localhost:5678](http://localhost:5678) and import the three sanitized workflows from `n8n/`:
 1. `n8n/error-handler.json` (activate first and assign it as the Error Workflow in the other two)
 2. `n8n/request-notification.json`
 3. `n8n/overdue-reminders.json`
 
-After setting the variables, configure the request workflow's production webhook URL in Convex as `N8N_WEBHOOK_URL`, then activate the request and overdue workflows.
+After importing, configure the request workflow's production webhook URL in Convex as `N8N_WEBHOOK_URL`, then activate the request and overdue workflows.
 
 ### 4. Run the web app
 

@@ -47,7 +47,10 @@ export const syncCurrentUser = mutation({
 
     const now = Date.now();
     const bootstrapAdmins = getBootstrapAdminEmails();
-    const isBootstrapAdmin = email.length > 0 && bootstrapAdmins.has(email);
+    const isBootstrapAdmin =
+      email.length > 0 &&
+      identity.emailVerified === true &&
+      bootstrapAdmins.has(email);
 
     if (existing) {
       const nextRole = isBootstrapAdmin ? "admin" : existing.role;
