@@ -3,8 +3,11 @@
 import { ClerkProvider, useAuth } from "@clerk/nextjs";
 import { ConvexReactClient, useConvexAuth, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { api } from "../../convex/_generated/api";
+
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
 
 function UserSync() {
   const { isAuthenticated } = useConvexAuth();
@@ -28,12 +31,6 @@ function UserSync() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
-  const convex = useMemo(() => {
-    if (!convexUrl) return null;
-    return new ConvexReactClient(convexUrl);
-  }, [convexUrl]);
-
   return (
     <ClerkProvider>
       {convex ? (
