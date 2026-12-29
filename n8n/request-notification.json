@@ -1,0 +1,108 @@
+{
+  "name": "LendLoop - Request Notification (Signed Webhook)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Convex Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst secret = process.env.N8N_WEBHOOK_SECRET || '';\nconst headers = $input.first().json.headers || {};\nconst timestamp = headers['x-lendloop-timestamp'] || headers['X-LendLoop-Timestamp'] || '';\nconst signature = headers['x-lendloop-signature'] || headers['X-LendLoop-Signature'] || '';\nconst rawBody = $input.first().binary?.data\n  ? Buffer.from($input.first().binary.data.data, 'base64').toString('utf8')\n  : JSON.stringify($input.first().json.body || {});\n\nif (!secret || !timestamp || !signature) {\n  return [{ json: { valid: false, reason: 'Missing secret, timestamp, or signature' } }];\n}\n\nconst nowSec = Math.floor(Date.now() / 1000);\nif (Math.abs(nowSec - Number(timestamp)) > 300) {\n  return [{ json: { valid: false, reason: 'Timestamp expired' } }];\n}\n\nconst expected = 'sha256=' + crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.${rawBody}`)\n  .digest('hex');\n\nconst a = Buffer.from(expected);\nconst b = Buffer.from(signature);\nconst valid = a.length === b.length && crypto.timingSafeEqual(a, b);\n\nif (!valid) {\n  return [{ json: { valid: false, reason: 'Signature mismatch' } }];\n}\n\nconst payload = JSON.parse(rawBody);\nreturn [{\n  json: {\n    valid: true,\n    eventType: payload.eventType,\n    idempotencyKey: payload.idempotencyKey,\n    recipientName: payload.recipientName,\n    toolName: payload.toolName,\n    actorName: payload.actorName,\n    startDate: payload.startDate,\n    endDate: payload.endDate,\n    message: `[LendLoop] ${payload.eventType}: ${payload.actorName} updated '${payload.toolName}' (${payload.startDate} to ${payload.endDate}) for ${payload.recipientName}.`\n  }\n}];"
+      },
+      "id": "verify-hmac",
+      "name": "Verify HMAC Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-valid",
+      "name": "Signature Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock notification log (swap or connect Discord/Slack/Email node in production)\nconsole.log('[LendLoop Notification]', $json.idempotencyKey, $json.message);\nreturn [{ json: { ok: true, idempotencyKey: $json.idempotencyKey, deliveredAt: new Date().toISOString() } }];"
+      },
+      "id": "log-notification",
+      "name": "Notify User (Logged Mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true, \"idempotencyKey\": \"{{ $json.idempotencyKey }}\" }",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-ok",
+      "name": "Respond 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1160, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": false, \"error\": \"{{ $json.reason }}\" }",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "respond-401",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [920, 420]
+    }
+  ],
+  "connections": {
+    "Convex Event Webhook": {
+      "main": [[{ "node": "Verify HMAC Signature", "type": "main", "index": 0 }]]
+    },
+    "Verify HMAC Signature": {
+      "main": [[{ "node": "Signature Valid?", "type": "main", "index": 0 }]]
+    },
+    "Signature Valid?": {
+      "main": [
+        [{ "node": "Notify User (Logged Mock)", "type": "main", "index": 0 }],
+        [{ "node": "Respond 401 Unauthorized", "type": "main", "index": 0 }]
+      ]
+    },
+    "Notify User (Logged Mock)": {
+      "main": [[{ "node": "Respond 200 OK", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "active": false
+}

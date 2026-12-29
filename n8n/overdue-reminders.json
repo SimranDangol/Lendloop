@@ -1,0 +1,104 @@
+{
+  "name": "LendLoop - Daily Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }]
+        }
+      },
+      "id": "schedule-daily",
+      "name": "Daily 09:00 Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = process.env.N8N_WRITEBACK_SECRET;\nconst convexSiteUrl = process.env.CONVEX_SITE_URL;\nif (!secret || !convexSiteUrl) {\n  throw new Error('Missing N8N_WRITEBACK_SECRET or CONVEX_SITE_URL');\n}\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.GET:/api/overdue-loans`)\n  .digest('hex');\nreturn [{ json: { convexSiteUrl, timestamp, signature } }];"
+      },
+      "id": "sign-fetch",
+      "name": "Sign Overdue Fetch Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.convexSiteUrl }}/api/overdue-loans",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-LendLoop-Timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "X-LendLoop-Signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-overdue",
+      "name": "Fetch Overdue Loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = process.env.N8N_WRITEBACK_SECRET;\nconst loans = $input.first().json.loans || [];\n\nreturn loans.map((loan) => {\n  const message = `Reminder: '${loan.toolName}' was due on ${loan.dueDate} (${loan.daysOverdue} day(s) overdue).`;\n  console.log('[LendLoop Overdue Reminder]', loan.idempotencyKey, loan.borrowerName, message);\n\n  const bodyObj = {\n    loanId: loan.loanId,\n    idempotencyKey: loan.idempotencyKey,\n    channel: 'n8n_mock_log',\n    summary: `Overdue reminder sent (${loan.daysOverdue}d overdue)`,\n    status: 'sent'\n  };\n  const rawBody = JSON.stringify(bodyObj);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = 'sha256=' + crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${rawBody}`)\n    .digest('hex');\n\n  return {\n    json: {\n      convexSiteUrl: process.env.CONVEX_SITE_URL,\n      rawBody,\n      timestamp,\n      signature,\n      idempotencyKey: loan.idempotencyKey\n    }\n  };\n});"
+      },
+      "id": "remind-and-sign",
+      "name": "Send Reminder & Sign Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.convexSiteUrl }}/api/reminders/record",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-LendLoop-Timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "X-LendLoop-Signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.rawBody }}",
+        "options": {}
+      },
+      "id": "write-back",
+      "name": "Write Reminder Status to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Daily 09:00 Trigger": {
+      "main": [[{ "node": "Sign Overdue Fetch Request", "type": "main", "index": 0 }]]
+    },
+    "Sign Overdue Fetch Request": {
+      "main": [[{ "node": "Fetch Overdue Loans", "type": "main", "index": 0 }]]
+    },
+    "Fetch Overdue Loans": {
+      "main": [[{ "node": "Send Reminder & Sign Write-Back", "type": "main", "index": 0 }]]
+    },
+    "Send Reminder & Sign Write-Back": {
+      "main": [[{ "node": "Write Reminder Status to Convex", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "active": false
+}
