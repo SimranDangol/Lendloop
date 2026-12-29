@@ -15,7 +15,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst secret = process.env.N8N_WRITEBACK_SECRET;\nconst convexSiteUrl = process.env.CONVEX_SITE_URL;\nif (!secret || !convexSiteUrl) {\n  throw new Error('Missing N8N_WRITEBACK_SECRET or CONVEX_SITE_URL');\n}\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.GET:/api/overdue-loans`)\n  .digest('hex');\nreturn [{ json: { convexSiteUrl, timestamp, signature } }];"
+        "jsCode": "const crypto = require('crypto');\nconst secret = $vars.N8N_WRITEBACK_SECRET;\nconst convexSiteUrl = $vars.CONVEX_SITE_URL;\nif (!secret || !convexSiteUrl) {\n  throw new Error('Missing N8N_WRITEBACK_SECRET or CONVEX_SITE_URL');\n}\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.GET:/api/overdue-loans`)\n  .digest('hex');\nreturn [{ json: { convexSiteUrl, timestamp, signature } }];"
       },
       "id": "sign-fetch",
       "name": "Sign Overdue Fetch Request",
@@ -46,7 +46,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst secret = process.env.N8N_WRITEBACK_SECRET;\nconst loans = $input.first().json.loans || [];\n\nreturn loans.map((loan) => {\n  const message = `Reminder: '${loan.toolName}' was due on ${loan.dueDate} (${loan.daysOverdue} day(s) overdue).`;\n  console.log('[LendLoop Overdue Reminder]', loan.idempotencyKey, loan.borrowerName, message);\n\n  const bodyObj = {\n    loanId: loan.loanId,\n    idempotencyKey: loan.idempotencyKey,\n    channel: 'n8n_mock_log',\n    summary: `Overdue reminder sent (${loan.daysOverdue}d overdue)`,\n    status: 'sent'\n  };\n  const rawBody = JSON.stringify(bodyObj);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = 'sha256=' + crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${rawBody}`)\n    .digest('hex');\n\n  return {\n    json: {\n      convexSiteUrl: process.env.CONVEX_SITE_URL,\n      rawBody,\n      timestamp,\n      signature,\n      idempotencyKey: loan.idempotencyKey\n    }\n  };\n});"
+        "jsCode": "const crypto = require('crypto');\nconst secret = $vars.N8N_WRITEBACK_SECRET;\nconst loans = $input.first().json.loans || [];\n\nreturn loans.map((loan) => {\n  const message = `Reminder: '${loan.toolName}' was due on ${loan.dueDate} (${loan.daysOverdue} day(s) overdue).`;\n  console.log('[LendLoop Overdue Reminder]', loan.idempotencyKey, loan.borrowerName, message);\n\n  const bodyObj = {\n    loanId: loan.loanId,\n    idempotencyKey: loan.idempotencyKey,\n    channel: 'n8n_mock_log',\n    summary: `Overdue reminder sent (${loan.daysOverdue}d overdue)`,\n    status: 'sent'\n  };\n  const rawBody = JSON.stringify(bodyObj);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = 'sha256=' + crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${rawBody}`)\n    .digest('hex');\n\n  return {\n    json: {\n      convexSiteUrl: $vars.CONVEX_SITE_URL,\n      rawBody,\n      timestamp,\n      signature,\n      idempotencyKey: loan.idempotencyKey\n    }\n  };\n});"
       },
       "id": "remind-and-sign",
       "name": "Send Reminder & Sign Write-Back",

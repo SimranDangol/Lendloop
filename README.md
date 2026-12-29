@@ -124,9 +124,21 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
+## Tests
+
+Run the automated security and workflow checks:
+
+```bash
+pnpm test
+```
+
+Covers HMAC-SHA256 signing & constant-time verification (valid signature, tampered body, wrong secret, replay window, missing/malformed headers), sanitized n8n workflow export checks (no leaked keys, retries enabled on HTTP nodes), and `.env.example` placeholder hygiene.
+
+---
+
 ## Trade-offs & Production Next Steps
 
 - **Notification channel:** Workflows currently log mock notifications cleanly so they run with zero paid providers; swapping in Discord, Slack, or Resend takes one node.
-- **Automated backend tests:** Next step would add `convex-test` unit tests verifying RBAC rejection paths, date conflicts, and HMAC replay rejection.
+- **Full Convex integration tests:** While `pnpm test` covers HMAC crypto, workflow exports, and secret hygiene, a next step would add `convex-test` tests verifying every RBAC rejection path and date-conflict transaction against an in-memory Convex DB.
 - **Pagination:** Lists currently fit small neighborhood boards; production scale should add cursor pagination on `tools.listAll` and `loans.listAllForAdmin`.
 - **Rate limiting:** Add per-user rate limits on `requestBorrow` and `tools.create` to prevent spam.
