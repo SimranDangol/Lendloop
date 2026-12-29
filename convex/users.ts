@@ -30,10 +30,14 @@ export const syncCurrentUser = mutation({
     }
 
     const email = (identity.email ?? "").trim().toLowerCase();
+    const fullName = [identity.givenName, identity.familyName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
     const displayName =
-      identity.name ??
-      [identity.givenName, identity.familyName].filter(Boolean).join(" ") ??
-      email.split("@")[0] ??
+      (identity.name ?? "").trim() ||
+      fullName ||
+      email.split("@")[0] ||
       "Neighbor";
 
     const existing = await ctx.db

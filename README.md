@@ -72,6 +72,8 @@ This repo was built incrementally across focused branches:
 
 ## Local Setup
 
+> **Note for reviewers:** This project is designed to run **fully self-contained locally** (Next.js + free Clerk/Convex tiers + self-hosted Docker n8n). It does **not** depend on an expiring n8n Cloud trial — the sanitized workflow exports in `n8n/` work identically on both local Docker n8n and n8n Cloud.
+
 ### 1. Install dependencies & configure Next.js env
 
 ```bash

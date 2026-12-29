@@ -21,8 +21,8 @@ function UserSync() {
     }
     if (syncedRef.current) return;
     syncedRef.current = true;
-    void syncCurrentUser().catch(() => {
-      // Allow retry on next auth state change
+    void syncCurrentUser().catch((err) => {
+      console.error("[LendLoop] Failed to sync user profile:", err);
       syncedRef.current = false;
     });
   }, [isAuthenticated, syncCurrentUser]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   AlertTriangle,
   Check,
@@ -36,7 +36,8 @@ import {
 type TabKey = "browse" | "my_listings" | "my_requests" | "incoming" | "admin";
 
 export default function DashboardPage() {
-  const me = useQuery(api.users.me);
+  const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const [activeTab, setActiveTab] = useState<TabKey>("browse");
   const [categoryFilter, setCategoryFilter] = useState<ToolCategory | "all">(
     "all"
@@ -61,25 +62,31 @@ export default function DashboardPage() {
 
   const tools = useQuery(
     api.tools.listAll,
-    me
+    isAuthenticated && me
       ? categoryFilter === "all"
         ? {}
         : { category: categoryFilter }
       : "skip"
   );
-  const myListings = useQuery(api.tools.listMine, me ? {} : "skip");
-  const myRequests = useQuery(api.loans.myRequests, me ? {} : "skip");
+  const myListings = useQuery(
+    api.tools.listMine,
+    isAuthenticated && me ? {} : "skip"
+  );
+  const myRequests = useQuery(
+    api.loans.myRequests,
+    isAuthenticated && me ? {} : "skip"
+  );
   const incomingRequests = useQuery(
     api.loans.incomingRequests,
-    me ? {} : "skip"
+    isAuthenticated && me ? {} : "skip"
   );
   const adminLoans = useQuery(
     api.loans.listAllForAdmin,
-    me?.role === "admin" ? {} : "skip"
+    isAuthenticated && me?.role === "admin" ? {} : "skip"
   );
   const adminUsers = useQuery(
     api.users.listUsersForAdmin,
-    me?.role === "admin" ? {} : "skip"
+    isAuthenticated && me?.role === "admin" ? {} : "skip"
   );
 
   const createTool = useMutation(api.tools.create);
@@ -115,16 +122,16 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fafaf8]">
+    <div className="min-h-screen bg-[#F7F5F0]">
       <Navbar role={me?.role} trustedLender={me?.trustedLender} />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#171717]">
               {me ? `Welcome, ${me.name.split(" ")[0]}` : "Loading profile..."}
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[#5C5B57]">
               Borrow what you need. Lend what you don&apos;t.
             </p>
           </div>
@@ -132,7 +139,7 @@ export default function DashboardPage() {
             type="button"
             onClick={() => setToolModal({ open: true, mode: "create" })}
             disabled={!me}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D5C43] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#174A36] disabled:opacity-50"
           >
             <PackagePlus className="h-4 w-4" />
             List a tool
@@ -158,7 +165,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200 pb-px">
+        <nav className="mt-7 flex gap-1 overflow-x-auto border-b border-[#E2DFD8] pb-px">
           {tabs.map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -168,18 +175,18 @@ export default function DashboardPage() {
                 onClick={() => setActiveTab(tab.key)}
                 className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition ${
                   active
-                    ? "border-emerald-600 text-emerald-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-[#1D5C43] text-[#171717]"
+                    : "border-transparent text-[#5C5B57] hover:text-[#171717]"
                 }`}
               >
                 {tab.key === "admin" && <Shield className="h-3.5 w-3.5" />}
                 {tab.label}
                 {typeof tab.count === "number" && tab.count > 0 && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] ${
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                       active
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-[#1D5C43]/10 text-[#1D5C43]"
+                        : "bg-[#EAE7E0] text-[#5C5B57]"
                     }`}
                   >
                     {tab.count}
@@ -194,14 +201,14 @@ export default function DashboardPage() {
           {/* BROWSE TOOLS */}
           {activeTab === "browse" && (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setCategoryFilter("all")}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                     categoryFilter === "all"
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      ? "border-[#171717] bg-[#171717] text-white"
+                      : "border-[#E2DFD8] bg-white text-[#5C5B57] hover:border-[#CBC7BE] hover:text-[#171717]"
                   }`}
                 >
                   All categories
@@ -211,10 +218,10 @@ export default function DashboardPage() {
                     key={c.value}
                     type="button"
                     onClick={() => setCategoryFilter(c.value)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                       categoryFilter === c.value
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                        ? "border-[#171717] bg-[#171717] text-white"
+                        : "border-[#E2DFD8] bg-white text-[#5C5B57] hover:border-[#CBC7BE] hover:text-[#171717]"
                     }`}
                   >
                     {c.label}

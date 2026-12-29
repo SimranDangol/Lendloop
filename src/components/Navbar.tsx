@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { UserButton } from "@clerk/nextjs";
-import { Repeat2, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 interface NavbarProps {
@@ -10,32 +11,39 @@ interface NavbarProps {
 }
 
 export function Navbar({ role, trustedLender }: NavbarProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-[#E7E5E0] bg-[#F7F5F0]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900"
+          className="text-[15px] font-semibold tracking-tight text-[#171717]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-            <Repeat2 className="h-4 w-4" />
-          </span>
-          LendLoop
+          LendLoop<span className="text-[#1D5C43]">.</span>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {trustedLender && (
-            <span className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 sm:inline-flex">
+            <span className="hidden items-center gap-1 rounded-md border border-[#1D5C43]/20 bg-[#1D5C43]/5 px-2.5 py-1 text-xs font-medium text-[#1D5C43] sm:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5" />
               Trusted Lender
             </span>
           )}
           {role === "admin" && (
-            <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            <span className="rounded-md border border-[#D6D3CB] bg-white px-2.5 py-1 text-xs font-medium text-[#5C5B57]">
               Admin
             </span>
           )}
-          <UserButton />
+          {mounted ? (
+            <UserButton />
+          ) : (
+            <div className="h-8 w-8 rounded-full bg-[#E7E5E0]" />
+          )}
         </div>
       </div>
     </header>

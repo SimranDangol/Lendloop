@@ -26,8 +26,8 @@ export function BorrowRequestModal({
   onClose,
   onSubmit,
 }: BorrowRequestModalProps) {
-  const [startDate, setStartDate] = useState(getIsoOffset(0));
-  const [endDate, setEndDate] = useState(getIsoOffset(2));
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export function BorrowRequestModal({
               </label>
               <input
                 type="date"
-                min={getIsoOffset(0)}
+                min={startDate || undefined}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 required
@@ -150,7 +150,7 @@ export function BorrowRequestModal({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-lg bg-[#1D5C43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#174A36] disabled:opacity-60"
             >
               {submitting ? "Sending..." : "Send request"}
             </button>

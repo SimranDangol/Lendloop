@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "LendLoop — Neighborhood Tool-Lending Board",
   description:
-    "Borrow what you need. Lend what you don't. A neighborhood tool-lending board with automated reminders and notifications.",
+    "Borrow what you need. Lend what you don't. A simple neighborhood board for sharing tools with automated reminders.",
 };
 
 export default function RootLayout({
@@ -25,10 +22,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-[#fafaf8] text-slate-900 antialiased`}
-      >
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen bg-[#F7F5F0] font-sans text-[#171717] antialiased selection:bg-[#1D5C43]/15 selection:text-[#1D5C43]">
         <Providers>{children}</Providers>
       </body>
     </html>

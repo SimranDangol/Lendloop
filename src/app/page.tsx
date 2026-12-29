@@ -1,23 +1,27 @@
 "use client";
 
-import { SignedIn, SignedOut, SignInButton } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
+import { SignInButton, useAuth } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
-import { ArrowRight, Repeat2, ShieldCheck, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Wrench } from "lucide-react";
 import Link from "next/link";
 import { api } from "../../convex/_generated/api";
 import { getCategoryLabel } from "@/lib/constants";
 
-function PublicToolsList() {
+function PublicToolsBoard() {
   const tools = useQuery(api.tools.listPublic);
 
   if (tools === undefined) {
     return (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[1, 2, 3].map((i) => (
+      <div className="divide-y divide-[#E7E5E0] overflow-hidden rounded-xl border border-[#E7E5E0] bg-white">
+        {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="h-20 animate-pulse rounded-xl border border-slate-200 bg-white p-4"
-          />
+            className="flex items-center justify-between px-4 py-4 sm:px-6"
+          >
+            <div className="h-4 w-40 animate-pulse rounded bg-stone-200/80" />
+            <div className="h-4 w-24 animate-pulse rounded bg-stone-100" />
+          </div>
         ))}
       </div>
     );
@@ -25,146 +29,219 @@ function PublicToolsList() {
 
   if (tools.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <Wrench className="mx-auto mb-3 h-7 w-7 text-slate-400" />
-        <p className="text-sm font-medium text-slate-700">
-          No tools listed as available right now.
+      <div className="rounded-xl border border-dashed border-[#D6D3CB] bg-white/70 px-6 py-12 text-center">
+        <Wrench className="mx-auto mb-3 h-6 w-6 text-stone-400" strokeWidth={1.75} />
+        <p className="text-sm font-medium text-[#171717]">
+          No tools are posted as available right now.
         </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Sign in to be the first neighbor to list a tool.
+        <p className="mt-1 text-xs text-[#5C5B57]">
+          Sign in to list the first drill, ladder, or tent for your street.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {tools.map((tool) => (
-        <article
-          key={tool._id}
-          className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-white px-4 py-4 shadow-2xs transition hover:border-emerald-200"
-        >
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-slate-900">
+    <div className="overflow-hidden rounded-xl border border-[#E7E5E0] bg-white">
+      {/* Table header on sm+ */}
+      <div className="hidden grid-cols-[1fr_180px_110px] border-b border-[#E7E5E0] bg-[#FAF9F6] px-6 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#5C5B57] sm:grid">
+        <span>Tool</span>
+        <span>Category</span>
+        <span className="text-right">Status</span>
+      </div>
+
+      <ul className="divide-y divide-[#ECEAE4]">
+        {tools.map((tool) => (
+          <li
+            key={tool._id}
+            className="flex flex-col gap-1.5 px-4 py-4 transition-colors hover:bg-[#FAF9F6] sm:grid sm:grid-cols-[1fr_180px_110px] sm:items-center sm:gap-4 sm:px-6"
+          >
+            <span className="truncate text-sm font-medium text-[#171717]">
               {tool.name}
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            </span>
+            <span className="text-xs text-[#5C5B57] sm:text-sm">
               {getCategoryLabel(tool.category)}
-            </p>
-          </div>
-          <span className="ml-3 shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-            Available
-          </span>
-        </article>
-      ))}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D5C43] sm:justify-end">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#1D5C43]" />
+              Available
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
+const STEPS = [
+  {
+    num: "01",
+    title: "Browse your block",
+    desc: "See what neighbors have ready to lend without exposing anyone's personal details.",
+  },
+  {
+    num: "02",
+    title: "Request exact dates",
+    desc: "Pick pickup and return days. Owners approve or decline right from their dashboard.",
+  },
+  {
+    num: "03",
+    title: "Stay on schedule",
+    desc: "Automated n8n workflows handle status updates and gentle overdue reminders.",
+  },
+];
+
+function CurrentYear() {
+  const [year, setYear] = useState<number | null>(null);
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
+  return <span suppressHydrationWarning>{year ?? ""}</span>;
+}
+
 export default function LandingPage() {
+  const { isSignedIn } = useAuth();
   const hasConvex = Boolean(process.env.NEXT_PUBLIC_CONVEX_URL);
 
   return (
-    <div className="min-h-screen bg-[#fafaf8]">
-      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <Repeat2 className="h-4 w-4" />
-            </span>
-            LendLoop
-          </div>
+    <div className="flex min-h-screen flex-col bg-[#F7F5F0]">
+      {/* Minimal sticky header */}
+      <header className="sticky top-0 z-30 border-b border-[#E7E5E0] bg-[#F7F5F0]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/"
+            className="text-[15px] font-semibold tracking-tight text-[#171717]"
+          >
+            LendLoop<span className="text-[#1D5C43]">.</span>
+          </Link>
 
-          <SignedOut>
+          {!isSignedIn ? (
             <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
               <button
                 type="button"
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#2B2B29] sm:px-4 sm:text-sm"
               >
                 Sign in to lend or borrow
               </button>
             </SignInButton>
-          </SignedOut>
-
-          <SignedIn>
+          ) : (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D5C43] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#174A36] sm:px-4 sm:text-sm"
             >
-              Open dashboard
-              <ArrowRight className="h-4 w-4" />
+              Dashboard
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
-          </SignedIn>
+          )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
-        <section className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Neighborhood tool-lending board
-          </span>
-          <h1 className="mt-5 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-            Borrow what you need.{" "}
-            <span className="text-emerald-700">Lend what you don&apos;t.</span>
-          </h1>
-          <p className="mt-4 text-base text-slate-600 sm:text-lg">
-            Share ladders, drills, camping gear, and kitchen appliances with
-            trusted neighbors—backed by automated request updates and gentle
-            overdue reminders.
-          </p>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+        {/* Asymmetric editorial hero */}
+        <section className="grid gap-10 border-b border-[#E2DFD8] pb-12 lg:grid-cols-[1.25fr_0.9fr] lg:items-end lg:gap-16 lg:pb-16">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#5C5B57]">
+              Neighborhood tool board
+            </p>
+            <h1 className="mt-4 max-w-xl text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[#171717] sm:text-5xl lg:text-[54px]">
+              Borrow what you need. Lend what you don&apos;t.
+            </h1>
+            <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-[#5C5B57] sm:text-base">
+              A quiet, shared inventory for drills, ladders, garden gear, and
+              weekend tools. Owners approve every loan, and reminders happen
+              automatically.
+            </p>
 
-          <div className="mt-8 flex justify-center">
-            <SignedOut>
-              <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              {!isSignedIn ? (
+                <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#1D5C43] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#174A36]"
+                  >
+                    Sign in to lend or borrow
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </SignInButton>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#1D5C43] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#174A36]"
                 >
-                  Sign in to lend or borrow
+                  Open your dashboard
                   <ArrowRight className="h-4 w-4" />
-                </button>
-              </SignInButton>
-            </SignedOut>
-            <SignedIn>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                </Link>
+              )}
+              <a
+                href="#available-tools"
+                className="inline-flex items-center rounded-lg border border-[#D6D3CB] bg-transparent px-4 py-2.5 text-sm font-medium text-[#171717] transition hover:bg-white"
               >
-                Go to your dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </SignedIn>
+                See available tools
+              </a>
+            </div>
           </div>
+
+          {/* Grounded 3-step ledger instead of fluffy icon cards */}
+          <ol className="divide-y divide-[#E2DFD8] border-t border-[#E2DFD8] lg:border-t-0">
+            {STEPS.map((step) => (
+              <li
+                key={step.num}
+                className="flex gap-4 py-4 first:lg:pt-0 last:pb-0"
+              >
+                <span className="mt-0.5 font-mono text-xs text-[#5C5B57]">
+                  {step.num}
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-[#171717]">
+                    {step.title}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5C5B57] sm:text-[13px]">
+                    {step.desc}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <section className="mt-16">
-          <div className="mb-5 flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Currently available tools
-            </h2>
-            <p className="text-xs text-slate-500">
-              Read-only preview · Owner details hidden until signed in
-            </p>
+        {/* Read-only public board */}
+        <section id="available-tools" className="pt-12 lg:pt-14">
+          <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-[#171717]">
+                Available right now
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5C5B57] sm:text-sm">
+                Read-only preview — owner names and contact details stay hidden
+                until you sign in.
+              </p>
+            </div>
           </div>
 
           {hasConvex ? (
-            <PublicToolsList />
+            <PublicToolsBoard />
           ) : (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-              Convex is not configured yet. Set{" "}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-5 text-sm text-amber-900">
+              Convex is not connected yet. Add{" "}
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">
                 NEXT_PUBLIC_CONVEX_URL
               </code>{" "}
-              in <code className="font-mono text-xs">.env.local</code> and run{" "}
+              to <code className="font-mono text-xs">.env.local</code> and run{" "}
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">
                 npx convex dev
-              </code>{" "}
-              to load live tools.
+              </code>
+              .
             </div>
           )}
         </section>
       </main>
+
+      <footer className="border-t border-[#E7E5E0] bg-[#F7F5F0]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-[#5C5B57] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <span>© <CurrentYear /> LendLoop</span>
+          <span>Shared neighborhood inventory · Backed by Clerk, Convex &amp; n8n</span>
+        </div>
+      </footer>
     </div>
   );
 }
