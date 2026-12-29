@@ -2,6 +2,8 @@
 
 *Borrow what you need. Lend what you don't.*
 
+![LendLoop dashboard showing a returned tool and successful automation activity](screenshots/lendloop-dashboard.png)
+
 LendLoop is a full-stack neighborhood tool-lending application built with **Next.js (App Router)**, **TypeScript**, **Clerk**, **Convex**, and **n8n**. Neighbors list tools, request date-ranged borrows, approve/decline requests, mark returns, and receive automated notifications and daily overdue reminders backed by signed, idempotent webhooks.
 
 ---
